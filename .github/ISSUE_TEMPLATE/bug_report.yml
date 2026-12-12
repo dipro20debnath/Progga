@@ -1,0 +1,22 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, what you expected, what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `progga doctor`
+      description: Run `backend/.venv/Scripts/python -m progga_api doctor` and paste it. Remove anything private.
+      render: text
+  - type: input
+    id: os
+    attributes:
+      label: OS and hardware
+      placeholder: Windows 11, Ryzen 5 5500U, 16 GB RAM, no GPU

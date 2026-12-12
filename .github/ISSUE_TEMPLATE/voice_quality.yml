@@ -1,0 +1,21 @@
+name: Voice / Bangla quality report
+description: Mispronunciations, robotic voice, latency
+labels: [voice]
+body:
+  - type: input
+    id: voice
+    attributes:
+      label: Voice id
+      placeholder: kokoro:af_heart / edge:bn-BD-NabanitaNeural / browser
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Sentence that sounded wrong
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: What was wrong? (pronunciation, speed, delay, tone)

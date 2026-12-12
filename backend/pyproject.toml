@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "progga-ai"
+version = "0.1.0"
+description = "PROGGA AI — offline-first personal AI companion (Bangla + English)"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "pydantic>=2.7",
+  "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+# Offline English voice (Kokoro-82M, Apache-2.0 weights) — ~20 MB of packages + ~90-330 MB model files
+voice = [
+  "kokoro-onnx>=0.4",
+  "soundfile>=0.12",
+  "numpy>=1.26",
+]
+# Optional ONLINE neural voices (Microsoft Edge read-aloud service). Opt-in only; sends text to Microsoft.
+voice-online = ["edge-tts>=6.1"]
+# Speech recognition (faster-whisper, MIT; Silero VAD is built into faster-whisper)
+stt = ["faster-whisper>=1.0"]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.23",
+  "ruff>=0.5",
+]
+
+[project.scripts]
+progga = "progga_api.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["progga_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]  # ruff format handles code width; long prompt strings are intentional
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

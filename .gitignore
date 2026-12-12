@@ -1,0 +1,53 @@
+# --- private user data: NEVER commit ---
+progga-data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+
+# --- model weights / media assets (downloaded at install time) ---
+*.onnx
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.vrm
+*.vrma
+*.wav
+*.mp3
+*.ogg
+/models/
+/voices/
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- node / frontend ---
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.vite/
+
+# --- tauri / rust (M8) ---
+target/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
