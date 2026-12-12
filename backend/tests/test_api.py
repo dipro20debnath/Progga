@@ -150,12 +150,15 @@ def test_pull_rejects_unreviewed_models(onboarded: TestClient) -> None:
 def test_voice_catalog_and_tts_not_ready(onboarded: TestClient) -> None:
     cat = onboarded.get("/api/voice/catalog").json()
     engines = {e["id"]: e for e in cat["engines"]}
-    assert {"kokoro", "edge", "browser"} <= set(engines)
+    assert {"piper", "kokoro", "edge", "browser"} <= set(engines)
+    assert engines["piper"]["ready"] is False  # model not downloaded in tests
     assert engines["edge"]["ready"] is False  # online voices are off by default
     r = onboarded.post("/api/voice/tts", json={"text": "hi", "voice": "edge:bn-BD-NabanitaNeural"})
     assert r.status_code == 409
     r = onboarded.post("/api/voice/tts", json={"text": "hi", "voice": "kokoro:nope"})
     assert r.status_code == 409
+    r = onboarded.post("/api/voice/tts", json={"text": "হাই", "voice": "piper:bn_female_a"})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "engine_not_ready"
 
 
 def test_stt_requires_audio_content_type(onboarded: TestClient) -> None:

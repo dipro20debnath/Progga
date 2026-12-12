@@ -37,12 +37,33 @@ Median of 3 runs, model already loaded, nothing else running. RTF < 1 = faster t
 onnxruntime thread tuning did not help on this CPU (6 threads: RTF 1.00; 12 threads: 1.22). Naturalness ratings:
 pending a human listening test.
 
+### 2026-12-12 (later) · same machine · Piper bn_BD-google-medium added
+
+Median of 3 runs (`progga voice bench --runs 3`), model loaded. Audio length differs per voice, so compare RTF.
+
+| Voice | bn-1 | bn-2 | mix-1 |
+|---|---|---|---|
+| piper:bn_female_a (Mitali, default Bangla) | 0.30 s / 6.39 s audio (RTF 0.05) | 0.27 / 5.65 (0.05) | 0.22 / 4.47 (0.05) |
+| piper:bn_female_b (Shapla) | 0.26 / 5.47 (0.05) | 0.23 / 5.21 (0.05) | 0.18 / 3.85 (0.05) |
+| kokoro:hf_alpha (experimental) | 2.59 / 5.03 (0.51) | 2.17 / 4.39 (0.49) | 2.07 / 4.14 (0.50) |
+| kokoro:hf_beta (experimental) | 2.12 / 4.18 (0.51) | 1.99 / 3.93 (0.51) | 1.87 / 3.56 (0.53) |
+
+In this run Kokoro's English voices also measured RTF 0.48–0.61 (the earlier run above measured about 1.0 on the
+same laptop; the difference is unexplained, possibly background load or power state). Model load: Piper 0.8 s.
+
+Whisper small as a judge of Bangla voices: **not usable**. On 10 sentences it hallucinated (Japanese, Georgian,
+Telugu or English text, 40–50 s per clip) for 6 of 10 Mitali clips and 3 of 10 Shapla clips; where it did answer
+in Bengali script the character error rate was about 50% for both. Speaker 15 was made the default because of the
+fewer garbled transcripts. A human listening test is still needed.
+
 ### Round trip: TTS → Whisper small (same machine)
 
 | Voice | Spoken text | Whisper heard | STT time (warm) |
 |---|---|---|---|
 | kokoro:af_heart | "Hey, I'm so happy you're here. How was your day?" | identical (punctuation aside) | 2.8 s |
 | kokoro:hf_alpha | "আজকে তোমার দিনটা কেমন গেল?" | "আজো কে তো মর দীনোট্টা কে মোংগেল" (after Devanagari→Bengali fix) | 3.2 s |
+| piper:bn_female_a (speaker 15) | "আজকে তোমার দিনটা কেমন গেল?" | "আজ কে তো মাড দীংটা কে আমূন গেল" | 3.0 s |
 
 The English voice is clear enough to be transcribed word-for-word. The experimental Bangla voice (a Hindi voice
-reading Bangla phonemes) is only approximately intelligible; a native Bangla open voice remains the biggest gap.
+reading Bangla phonemes) is only approximately intelligible. The native Piper voice was added for that reason;
+Whisper small is too unreliable on Bangla to rank them (see above).

@@ -71,7 +71,7 @@ and verifies with `progga doctor` before reporting success.
 | Personality | Girlfriend-style, Best Friend, Assistant, Professional, Custom · affection / humor / formality | ✅ |
 | Memory | User-controlled memories, relevant ones recalled per message, edit / delete / export / backup | ✅ |
 | Voice out | Kokoro-82M offline (natural English female voices), sentence-streaming, lip-sync level | ✅ code + tests · ⏳ listening benchmark |
-| Bangla voice | Online Nabanita/Tanishaa (opt-in) · experimental offline Kokoro Bangla · system voice fallback | ✅ / 🧪 |
+| Bangla voice | **Native offline Bangla female voices** (Piper bn_BD, ~20× faster than real time on a laptop CPU, ~10× faster than Kokoro) · online Nabanita/Tanishaa (opt-in) · system voice fallback | ✅ code + tests · ⏳ listening test |
 | Voice in | Push-to-talk, faster-whisper + Silero VAD, barge-in (talking interrupts her) | ✅ code · ⏳ hardware test |
 | Avatar | Animated 2D companion built in · import any **VRM** 3D avatar: blink, gaze, moods, lip sync | ✅ |
 | Privacy | 127.0.0.1 only, Host/Origin checks, no telemetry, export & delete | ✅ |
@@ -93,6 +93,7 @@ All Apache-2.0. Details: [docs/MODEL_COMPATIBILITY.md](docs/MODEL_COMPATIBILITY.
 | Voice | Language | Runs | License |
 |---|---|---|---|
 | Kokoro · Heart, Bella, Nicole, Sarah, Emma | English | Offline, CPU real-time | Apache-2.0 |
+| Piper bn_BD · Mitali, Shapla | Bangla (trained on Bangladeshi recordings) | Offline, CPU ~20× real time | MIT (data CC BY-SA 4.0) |
 | Kokoro · Alpha/Beta (experimental) | Bangla (Hindi-trained voice + Bengali phonemes) | Offline | Apache-2.0 |
 | Edge Neural · Nabanita, Tanishaa, Ava, Emma | Bangla / English | **Online, opt-in** | Microsoft service terms |
 | System voice | Any installed | Offline | OS |
@@ -104,7 +105,7 @@ checked for each.
 
 Tested by the automated suites (`pytest`: backend API, database, security, Ollama adapter, downloads; `vitest`:
 speech streaming, onboarding UI): onboarding, profile, streaming chat with history + memory, conversation management,
-memory CRUD / export / backup, model catalog + download through Ollama, voice catalog, verified Kokoro download,
+memory CRUD / export / backup, model catalog + download through Ollama, voice catalog, verified Kokoro and Bangla voice downloads,
 VRM upload validation, local-API protections.
 
 Not yet verified on real hardware: voice quality and latency numbers (benchmark tool is next), speech recognition
@@ -117,7 +118,7 @@ accuracy for Bangla, VRM rendering performance on integrated GPUs.
         │  HTTP / NDJSON streams on 127.0.0.1:8765
  FastAPI backend ── personality engine ── SQLite (profile, chats, memories)
         ├── LLM provider ── Ollama (Qwen3)        [llama.cpp provider planned]
-        ├── TTS router ── Kokoro (offline) · Edge (online, opt-in) · browser
+        ├── TTS router ── Piper Bangla + Kokoro (offline) · Edge (online, opt-in) · browser
         └── STT ── faster-whisper + Silero VAD
 ```
 

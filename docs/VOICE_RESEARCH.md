@@ -7,6 +7,7 @@ open license. Findings, and what PROGGA does with them:
 
 | Candidate | Bangla | English quality | CPU speed | License | Decision |
 |---|---|---|---|---|---|
+| **Piper `bn_BD-google-medium`** (rhasspy/piper-voices) | **Yes — native, trained on Bangladeshi recordings**, 16 speakers (2 clearly female) | n/a | ~20× faster than real time | MIT (data CC BY-SA 4.0 + CMU Indic) | **Default offline Bangla voice** (since Dec 2026). Run with our own onnxruntime code; the `piper-tts` package is GPL-3.0 and not used |
 | **Kokoro-82M** (kokoro-onnx) | No official voice; espeak-ng Bengali phonemes + Hindi voice = experimental | Excellent (af_heart) | Faster than real-time | Apache-2.0 | **Default English voice** |
 | **Indic Parler-TTS** (AI4Bharat) | Yes, incl. female speakers | n/a | Slow on CPU (~0.9B params) | Apache-2.0 (verify on HF; model is gated) | Planned optional "HQ Bangla offline" engine for GPU users |
 | **AI4Bharat Indic-TTS** (FastPitch/VITS) | Yes | n/a | Fast | MIT (repo) — verify per-checkpoint | Planned candidate for offline Bangla; benchmark first |

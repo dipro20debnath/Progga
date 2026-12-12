@@ -1,4 +1,4 @@
-"""Verified downloads of the Kokoro voice model files.
+"""Verified downloads of the offline voice model files (Kokoro, Piper Bangla).
 
 Files come from Hugging Face at **pinned commits**, and each file's SHA-256 is **pinned in this module** (values
 taken from Hugging Face's published Git-LFS metadata). Bytes are hashed while streaming into a ``.part`` file and
@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 
+from .piper import PIPER_BN_FILES
 from .tts import KOKORO_FILES
 
 
@@ -54,16 +55,51 @@ KOKORO_PINNED: list[PinnedFile] = [
 ]
 
 
-async def download_kokoro(
+# rhasspy/piper-voices (MIT). Voice trained on OpenSLR 37 (CC BY-SA 4.0) + CMU Indic (CMU licence).
+_PIPER_VOICES = "https://huggingface.co/rhasspy/piper-voices/resolve/5e5cbfd83ff2692b1220d72e3effc4a4a62c6dd7"
+
+PIPER_BN_PINNED: list[PinnedFile] = [
+    PinnedFile(
+        PIPER_BN_FILES["model"],
+        f"{_PIPER_VOICES}/bn/bn_BD/google/medium/bn_BD-google-medium.onnx",
+        "825dd8c2315957e0287a14b9744eca1852a688bc369ae33cf8d005b28d9e4ab1",
+        76782515,
+        "MIT (rhasspy/piper-voices); data OpenSLR 37 CC BY-SA 4.0 + CMU Indic",
+    ),
+    PinnedFile(
+        PIPER_BN_FILES["config"],
+        f"{_PIPER_VOICES}/bn/bn_BD/google/medium/bn_BD-google-medium.onnx.json",
+        "d33f871f293f8351498884ee61b23eba39daf92e760e997d7532d819258788fb",
+        6556,
+        "MIT (rhasspy/piper-voices)",
+    ),
+]
+
+
+def download_kokoro(
     dest_dir: Path,
     transport: httpx.AsyncBaseTransport | None = None,
     files: list[PinnedFile] | None = None,
+) -> AsyncIterator[dict[str, Any]]:
+    return download_pinned(dest_dir, files or KOKORO_PINNED, transport)
+
+
+def download_piper_bn(
+    dest_dir: Path, transport: httpx.AsyncBaseTransport | None = None
+) -> AsyncIterator[dict[str, Any]]:
+    return download_pinned(dest_dir, PIPER_BN_PINNED, transport)
+
+
+async def download_pinned(
+    dest_dir: Path,
+    files: list[PinnedFile],
+    transport: httpx.AsyncBaseTransport | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """Yield progress events {file, completed, total, status}. Raises DownloadError on failure."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     timeout = httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0)
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, transport=transport) as client:
-        for pf in files or KOKORO_PINNED:
+        for pf in files:
             target = dest_dir / pf.filename
             if target.exists() and _sha256(target) == pf.sha256:
                 yield {

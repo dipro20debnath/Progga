@@ -155,7 +155,7 @@ if (Have "ollama") {
 & $Py -m progga_api @initArgs
 
 if (-not $NoVoice) {
-  if (Ask "Download the natural offline voice (Kokoro, ~115 MB, Apache-2.0, SHA-256 verified)?") { & $Py -m progga_api voice install }
+  if (Ask "Download the natural offline voices (Kokoro English ~115 MB, Apache-2.0 + Bangla Piper ~77 MB, MIT; SHA-256 verified)?") { & $Py -m progga_api voice install }
   if (Ask "Download the speech-recognition model so you can talk by voice (Whisper small, ~465 MB, MIT)?") { & $Py -m progga_api stt install }
 }
 

@@ -2,7 +2,8 @@
 
 progga start [--no-browser]   start the local server and open the app window
 progga doctor                 check runtime, models, voice and data folder
-progga voice install          download + verify the Kokoro offline voice (~115 MB)
+progga voice install          download + verify the offline voices: Kokoro (~115 MB) and Bangla (~77 MB)
+progga voice install --only kokoro|bangla
 progga stt install            download the speech-recognition model
 """
 
@@ -100,6 +101,7 @@ async def _doctor() -> dict:
         "recommendation_reason": reason,
         "ollama": {**health, "installed_models": installed},
         "kokoro_voice": tts.kokoro.status(),
+        "bangla_voice": tts.piper.status(),
         "speech_recognition": WhisperSTT(settings.models_dir).status(),
         "ui_built": (settings.frontend_dist / "index.html").exists(),
     }
@@ -124,6 +126,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     print(f"     recommended: {report['recommended_model']} — {report['recommendation_reason']}")
     k = report["kokoro_voice"]
     print(f"  {ok(k['ready'])}Kokoro offline voice {k['reason'] or ''}")
+    b = report["bangla_voice"]
+    print(f"  {ok(b['ready'])}Bangla offline voice (Piper) {b['reason'] or ''}")
     s = report["speech_recognition"]
     print(f"  {ok(s['ready'])}Speech recognition ({s['model']}) {s['reason'] or ''}")
     print(f"  {ok(report['ui_built'])}UI built")
@@ -164,23 +168,33 @@ def cmd_recommend(_: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_voice_install(_: argparse.Namespace) -> int:
-    from .voice.download import download_kokoro
+def cmd_voice_install(args: argparse.Namespace) -> int:
+    from .voice.download import download_kokoro, download_piper_bn
 
     settings = Settings()
     settings.ensure_dirs()
+    only = getattr(args, "only", None)
+    packs = [
+        ("kokoro", "Kokoro voice (English + experimental Bangla)", download_kokoro),
+        ("bangla", "Bangla voice (Piper bn_BD)", download_piper_bn),
+    ]
 
     async def run() -> None:
-        last = ""
-        async for ev in download_kokoro(settings.models_dir / "kokoro"):
-            pct = f"{100 * ev['completed'] / ev['total']:.0f}%" if ev.get("total") else ""
-            line = f"  {ev['file']}: {ev['status']} {pct}"
-            if line != last:
-                print(line, end="\r" if ev["status"] == "downloading" else "\n", flush=True)
-                last = line
+        for key, label, fn in packs:
+            if only and only != key:
+                continue
+            print(f"{label}:")
+            last = ""
+            folder = "kokoro" if key == "kokoro" else "piper"
+            async for ev in fn(settings.models_dir / folder):
+                pct = f"{100 * ev['completed'] / ev['total']:.0f}%" if ev.get("total") else ""
+                line = f"  {ev['file']}: {ev['status']} {pct}"
+                if line != last:
+                    print(line, end="\r" if ev["status"] == "downloading" else "\n", flush=True)
+                    last = line
+            print(f"{label} installed and verified.")
 
     asyncio.run(run())
-    print("Kokoro voice installed and verified.")
     return 0
 
 
@@ -242,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--runs", type=int, default=3, help="bench: runs per sentence (median reported)")
     v.add_argument("--out", help="bench: folder to save the audio for listening")
     v.add_argument("--online", action="store_true", help="bench: include online Edge voices")
+    v.add_argument("--only", choices=["kokoro", "bangla"], help="install: just one voice pack")
     v.set_defaults(fn=cmd_voice)
     t = sub.add_parser("stt", help="speech recognition models")
     t.add_argument("action", choices=["install"])

@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from ..personality import detect_language
 from ..schemas import TTSRequest
 from ..state import AppState, get_state
-from ..voice.download import DownloadError, download_kokoro
+from ..voice.download import DownloadError, download_kokoro, download_piper_bn
 from ..voice.stt import STTError
 from ..voice.tts import TTSError
 
@@ -83,16 +83,25 @@ async def install_stt(state: AppState = Depends(get_state)) -> dict[str, Any]:
     return state.stt.status()
 
 
-@router.post("/install/kokoro")
-async def install_kokoro(state: AppState = Depends(get_state)) -> StreamingResponse:
-    """Download + SHA-256-verify Kokoro voice files (~115 MB). Only call after the user confirmed."""
-
+def _progress_stream(events: AsyncIterator[dict[str, Any]]) -> StreamingResponse:
     async def stream() -> AsyncIterator[bytes]:
         try:
-            async for ev in download_kokoro(state.settings.models_dir / "kokoro"):
+            async for ev in events:
                 yield (json.dumps({"type": "progress", **ev}) + "\n").encode()
             yield (json.dumps({"type": "done"}) + "\n").encode()
         except (DownloadError, Exception) as e:  # network errors surface to the UI, never silently
             yield (json.dumps({"type": "error", "message": str(e)}) + "\n").encode()
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+@router.post("/install/kokoro")
+async def install_kokoro(state: AppState = Depends(get_state)) -> StreamingResponse:
+    """Download + SHA-256-verify Kokoro voice files (~115 MB). Only call after the user confirmed."""
+    return _progress_stream(download_kokoro(state.settings.models_dir / "kokoro"))
+
+
+@router.post("/install/bangla")
+async def install_bangla(state: AppState = Depends(get_state)) -> StreamingResponse:
+    """Download + SHA-256-verify the native Bangla Piper voice (~77 MB). Only call after the user confirmed."""
+    return _progress_stream(download_piper_bn(state.settings.models_dir / "piper"))

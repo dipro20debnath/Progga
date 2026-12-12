@@ -2,8 +2,9 @@
 
 Engines
 -------
+* ``piper``   — native Bangla (Bangladesh) Piper/VITS voice run with onnxruntime (see ``piper.py``). Offline.
 * ``kokoro``  — Kokoro-82M via kokoro-onnx. Offline, Apache-2.0 weights, very fast on CPU. Excellent English
-  female voices. Bangla is *experimental*: espeak-ng Bengali phonemes spoken by a Hindi Kokoro voice.
+  female voices. Its Bangla is *experimental*: espeak-ng Bengali phonemes spoken by a Hindi Kokoro voice.
 * ``edge``    — Microsoft Edge "Read aloud" neural voices via the edge-tts package. ONLINE: the text is
   sent to Microsoft. Disabled unless the user explicitly enables online voices. Best-sounding Bangla today.
 * ``browser`` — handled in the frontend with the Web Speech API (no backend involvement).
@@ -16,36 +17,13 @@ from __future__ import annotations
 import asyncio
 import io
 import threading
-from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from .piper import PiperEngine
+from .tts_types import Audio, TTSError, Voice
 
-class TTSError(RuntimeError):
-    def __init__(self, message: str, code: str = "tts_error") -> None:
-        super().__init__(message)
-        self.code = code
-
-
-@dataclass(frozen=True)
-class Voice:
-    id: str  # "<engine>:<voice>"
-    label: str
-    language: str  # "en" | "bn"
-    gender: str
-    engine: str
-    online: bool
-    experimental: bool = False
-    note: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass
-class Audio:
-    data: bytes
-    media_type: str  # audio/wav | audio/mpeg
+__all__ = ["Audio", "TTSError", "Voice", "TTSRouter", "KokoroEngine", "EdgeEngine", "PiperEngine"]
 
 
 class TTSEngine(Protocol):
@@ -246,6 +224,7 @@ class TTSRouter:
 
     def __init__(self, models_dir: Path, online_allowed: bool) -> None:
         self.kokoro = KokoroEngine(models_dir)
+        self.piper = PiperEngine(models_dir)
         self.edge = EdgeEngine(online_allowed)
 
     def set_online_allowed(self, allowed: bool) -> None:
@@ -253,7 +232,7 @@ class TTSRouter:
 
     @property
     def engines(self) -> list[TTSEngine]:
-        return [self.kokoro, self.edge]
+        return [self.piper, self.kokoro, self.edge]
 
     def catalog(self) -> dict[str, Any]:
         engines = []
@@ -275,7 +254,7 @@ class TTSRouter:
     def best_voice(self, language: str) -> str:
         """Best *ready* voice for a language, preferring natural-sounding ones."""
         if language == "bn":
-            order = ["edge:bn-BD-NabanitaNeural", "kokoro:hf_alpha"]
+            order = ["piper:bn_female_a", "edge:bn-BD-NabanitaNeural", "kokoro:hf_alpha"]
         else:
             order = ["kokoro:af_heart", "edge:en-US-AvaMultilingualNeural"]
         for vid in order:
@@ -286,7 +265,7 @@ class TTSRouter:
 
     def _engine_for(self, voice_id: str) -> TTSEngine | None:
         engine_id = voice_id.split(":", 1)[0]
-        return {"kokoro": self.kokoro, "edge": self.edge}.get(engine_id)
+        return {"kokoro": self.kokoro, "piper": self.piper, "edge": self.edge}.get(engine_id)
 
     async def synthesize(self, text: str, voice_id: str, language: str, speed: float = 1.0) -> Audio:
         engine = self._engine_for(voice_id)

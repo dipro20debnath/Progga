@@ -13,7 +13,7 @@
 │   ├─ personality.py  profile + memories → system prompt         │
 │   ├─ db.py           SQLite (WAL) + migrations                  │
 │   ├─ llm/            LLMProvider protocol ── OllamaProvider ──► Ollama :11434 (Qwen3)
-│   ├─ voice/tts.py    TTSRouter ── Kokoro (onnxruntime, offline) │
+│   ├─ voice/tts.py    TTSRouter ── Piper bn + Kokoro (offline)   │
 │   │                             └ Edge (online, opt-in)         │
 │   └─ voice/stt.py    faster-whisper + Silero VAD                │
 │  Data dir: profile/chats/memories DB, voice models, avatars     │

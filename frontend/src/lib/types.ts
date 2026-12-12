@@ -93,7 +93,7 @@ export interface Voice {
 }
 
 export interface VoiceEngine {
-  id: "kokoro" | "edge" | "browser";
+  id: "piper" | "kokoro" | "edge" | "browser";
   online: boolean | null;
   ready: boolean;
   package?: boolean;

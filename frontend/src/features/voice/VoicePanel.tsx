@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Play, Square } from "lucide-react";
 import { api, formatBytes, type Progress } from "../../lib/api";
 import { SpeechQueue } from "../../lib/speech";
-import type { Profile, VoiceCatalog } from "../../lib/types";
+import type { Profile, VoiceCatalog, VoiceEngine } from "../../lib/types";
 import { Badge, Button, Card, ErrorNote, Field, ProgressBar, Select, Toggle } from "../../components/ui";
 
 const SAMPLE = {
@@ -10,11 +10,90 @@ const SAMPLE = {
   bn: "হাই! তোমাকে দেখে খুব ভালো লাগছে। আজকে তোমার দিনটা কেমন গেল?",
 };
 
+type PackId = "kokoro" | "bangla";
+
+const PACKS: Record<PackId, { engine: string; title: string; about: string; confirm: string }> = {
+  bangla: {
+    engine: "piper",
+    title: "Bangla offline voice (বাংলা)",
+    about:
+      "Native Bangla female voices trained on Bangladeshi recordings (Piper bn_BD, MIT). Runs fully on your PC and is very fast.",
+    confirm:
+      "Download about 77 MB from Hugging Face (rhasspy/piper-voices, bn_BD-google-medium)? Each file's SHA-256 is checked against a hash pinned in PROGGA's code. License: MIT; trained on OpenSLR 37 (CC BY-SA 4.0) and CMU Indic data.",
+  },
+  kokoro: {
+    engine: "kokoro",
+    title: "Kokoro offline voice (English)",
+    about:
+      "Natural, fast English female voices that run fully on your PC (Kokoro-82M, Apache-2.0). Also has an experimental Hindi-accented Bangla voice.",
+    confirm:
+      "Download about 115 MB from Hugging Face (Kokoro-82M v1.0, 8-bit ONNX)? Each file's SHA-256 is checked against a hash pinned in PROGGA's code. License: Apache-2.0 (voices file: MIT).",
+  },
+};
+
+function VoicePackCard({
+  pack,
+  engine,
+  busy,
+  progress,
+  onInstall,
+}: {
+  pack: PackId;
+  engine: VoiceEngine;
+  busy: boolean;
+  progress: Progress | null;
+  onInstall: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const info = PACKS[pack];
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 font-medium">
+            {info.title} <Badge tone={engine.ready ? "green" : "amber"}>{engine.ready ? "Installed" : "Not installed"}</Badge>
+          </div>
+          <p className="mt-1 text-xs text-violet-300/70">{info.about}</p>
+          {!engine.ready && engine.reason && <p className="mt-1 text-xs text-amber-200/80">{engine.reason}</p>}
+        </div>
+        {!engine.ready && engine.package && !busy && (
+          <Button variant="outline" onClick={() => setConfirm(true)}>
+            <Download size={16} /> Install
+          </Button>
+        )}
+      </div>
+      {confirm && !busy && (
+        <div className="space-y-2 rounded-xl bg-white/5 p-3 text-xs text-violet-200">
+          {info.confirm}
+          <div className="flex gap-2">
+            <Button
+              onClick={() => {
+                setConfirm(false);
+                onInstall();
+              }}
+            >
+              Yes, download
+            </Button>
+            <Button variant="ghost" onClick={() => setConfirm(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {progress && progress.type === "progress" && (
+        <ProgressBar
+          value={progress.total ? (progress.completed ?? 0) / progress.total : null}
+          label={`${progress.file}: ${progress.status} ${progress.total ? `${formatBytes(progress.completed)} / ${formatBytes(progress.total)}` : ""}`}
+        />
+      )}
+    </Card>
+  );
+}
+
 export function VoicePanel({ profile, onChange }: { profile: Profile; onChange: (p: Partial<Profile>) => void }) {
   const [catalog, setCatalog] = useState<VoiceCatalog | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmKokoro, setConfirmKokoro] = useState(false);
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [installing, setInstalling] = useState<{ pack: PackId; progress: Progress | null } | null>(null);
   const [previewing, setPreviewing] = useState<string | null>(null);
   const prefsRef = useRef({ voiceEn: profile.voice_en, voiceBn: profile.voice_bn });
   prefsRef.current = { voiceEn: profile.voice_en, voiceBn: profile.voice_bn };
@@ -46,32 +125,37 @@ export function VoicePanel({ profile, onChange }: { profile: Profile; onChange: 
     q.enqueue(SAMPLE[lang]);
   };
 
-  const installKokoro = async () => {
-    setConfirmKokoro(false);
+  const install = async (pack: PackId) => {
     setError(null);
+    setInstalling({ pack, progress: null });
     try {
       let failed: string | null = null;
-      await api.installKokoro((ev) => {
+      const onEvent = (ev: Progress) => {
         if (ev.type === "error") failed = ev.message ?? "Download failed";
-        setProgress(ev);
-      });
+        setInstalling({ pack, progress: ev });
+      };
+      await (pack === "bangla" ? api.installBangla(onEvent) : api.installKokoro(onEvent));
       if (failed) throw new Error(failed);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setProgress(null);
+      setInstalling(null);
       void load();
     }
   };
 
   if (!catalog) return error ? <ErrorNote>{error}</ErrorNote> : <div className="text-sm text-violet-300/70">Loading voices…</div>;
 
-  const kokoro = catalog.engines.find((e) => e.id === "kokoro")!;
-  const edge = catalog.engines.find((e) => e.id === "edge")!;
+  const engine = (id: string) => catalog.engines.find((e) => e.id === id);
+  const edge = engine("edge")!;
+  const offlinePacks = (["bangla", "kokoro"] as const).flatMap((pack) => {
+    const eng = engine(PACKS[pack].engine);
+    return eng ? [{ pack, eng }] : [];
+  });
 
   const optionsFor = (lang: "en" | "bn") => [
     { value: "auto", label: `Automatic (best available: ${catalog.best[lang]})` },
-    ...[kokoro, edge].flatMap((eng) =>
+    ...[...offlinePacks.map((p) => p.eng), edge].flatMap((eng) =>
       eng.voices
         .filter((v) => v.language === lang)
         .map((v) => ({
@@ -86,43 +170,16 @@ export function VoicePanel({ profile, onChange }: { profile: Profile; onChange: 
   return (
     <div className="space-y-4">
       <ErrorNote>{error}</ErrorNote>
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 font-medium">
-              Kokoro offline voice <Badge tone={kokoro.ready ? "green" : "amber"}>{kokoro.ready ? "Installed" : "Not installed"}</Badge>
-            </div>
-            <p className="mt-1 text-xs text-violet-300/70">
-              Natural, fast English female voices that run fully on your PC (Kokoro-82M, Apache-2.0). Includes an
-              experimental offline Bangla voice.
-            </p>
-            {!kokoro.ready && kokoro.reason && <p className="mt-1 text-xs text-amber-200/80">{kokoro.reason}</p>}
-          </div>
-          {!kokoro.ready && kokoro.package && !progress && (
-            <Button variant="outline" onClick={() => setConfirmKokoro(true)}>
-              <Download size={16} /> Install
-            </Button>
-          )}
-        </div>
-        {confirmKokoro && (
-          <div className="space-y-2 rounded-xl bg-white/5 p-3 text-xs text-violet-200">
-            Download about 115 MB from Hugging Face (Kokoro-82M v1.0, 8-bit ONNX)? Each file's SHA-256 is checked
-            against a hash pinned in PROGGA's code. License: Apache-2.0 (voices file: MIT).
-            <div className="flex gap-2">
-              <Button onClick={() => void installKokoro()}>Yes, download</Button>
-              <Button variant="ghost" onClick={() => setConfirmKokoro(false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        )}
-        {progress && progress.type === "progress" && (
-          <ProgressBar
-            value={progress.total ? (progress.completed ?? 0) / progress.total : null}
-            label={`${progress.file}: ${progress.status} ${progress.total ? `${formatBytes(progress.completed)} / ${formatBytes(progress.total)}` : ""}`}
-          />
-        )}
-      </Card>
+      {offlinePacks.map(({ pack, eng }) => (
+        <VoicePackCard
+          key={pack}
+          pack={pack}
+          engine={eng}
+          busy={installing !== null}
+          progress={installing?.pack === pack ? installing.progress : null}
+          onInstall={() => void install(pack)}
+        />
+      ))}
 
       <Card className="space-y-3">
         <Toggle
@@ -131,7 +188,7 @@ export function VoicePanel({ profile, onChange }: { profile: Profile; onChange: 
           label="Allow online neural voices"
           description={
             <>
-              Most natural Bangla voices (e.g. Nabanita). When on, the text being spoken is sent to Microsoft's
+              Microsoft's neural voices (e.g. Nabanita for Bangla). When on, the text being spoken is sent to Microsoft's
               Edge read-aloud service over the Internet. Off by default.{" "}
               {edge.reason && profile.online_voice_allowed && <span className="text-amber-200/80">{edge.reason}</span>}
             </>

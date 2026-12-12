@@ -7,7 +7,7 @@
 | M2 | Premium UI + onboarding | ✅ done |
 | M3 | Personality + memory controls | ✅ done (keyword retrieval; embeddings later) |
 | M4 | Bangla/English speech recognition | 🟡 adapter + push-to-talk done, English verified live; Bangla with Whisper small is weak — needs a Bangla fine-tuned model option |
-| M5 | TTS + voice conversation | 🟡 Kokoro/Edge/browser + streaming + benchmark tool done; offline HQ Bangla voice next; hands-free mode (continuous VAD) |
+| M5 | TTS + voice conversation | 🟡 Kokoro/Edge/browser + streaming + benchmark tool done; native offline Bangla voice (Piper bn_BD) done, human listening test pending; hands-free mode (continuous VAD) next |
 | M6 | VRM avatar + lip sync | 🟡 loader, blink, gaze, moods, loudness lip-sync done; viseme-level lip sync, VRMA idle animations, GPU quality setting in UI |
 | M7 | Plugins + optional Internet | 🔜 permission scopes, reminders, file/PDF assistant, web search |
 | M8 | Packaging | 🔜 Tauri 2 shell, Windows installer (MSI/NSIS), AppImage/deb, release workflow with prebuilt UI |
@@ -15,5 +15,6 @@
 
 ## Next recommended task
 
-Native-sounding offline Bangla voice (M5) and a better Bangla speech-recognition model (M4): the two weakest parts
-in the live test. Then a human listening test for the voices.
+A better Bangla speech-recognition model (M4): Whisper small is now the weakest part of a Bangla voice
+conversation. Then a human listening test for the voices (the native Bangla voice has only been checked by
+machine so far).

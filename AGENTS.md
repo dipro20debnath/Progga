@@ -17,7 +17,8 @@ code are in [CLAUDE.md](CLAUDE.md).
 | Python 3.12 / Node.js LTS (only if missing) | ~30 MB each | PSF / MIT | winget |
 | PROGGA Python packages (+ voice/speech) | ~150 MB | MIT / Apache-2.0 | PyPI |
 | AI model (recommended for their hardware) | 1.4 – 9.3 GB (CPU laptops: 2.5 GB) | Apache-2.0 | Ollama registry |
-| Kokoro offline voice | ~115 MB | Apache-2.0 (+ MIT voices file) | Hugging Face, pinned commit, SHA-256 pinned in code |
+| Kokoro offline voice (English) | ~115 MB | Apache-2.0 (+ MIT voices file) | Hugging Face, pinned commit, SHA-256 pinned in code |
+| Bangla offline voice (Piper `bn_BD-google-medium`) | ~77 MB | MIT (data: CC BY-SA 4.0 + CMU Indic) | Hugging Face `rhasspy/piper-voices`, pinned commit, SHA-256 pinned in code |
 | Whisper speech recognition (small) | ~465 MB | MIT | Hugging Face `Systran/faster-whisper-small` |
 
 Do **not** enable online voices on their behalf (they send text to Microsoft); the user can turn that on in the app.

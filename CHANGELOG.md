@@ -4,6 +4,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), ve
 
 ## [Unreleased]
 
+### Added
+- **Native offline Bangla voice.** Piper `bn_BD-google-medium` (trained on Bangladeshi recordings, MIT; data
+  CC BY-SA 4.0), two female speakers as "Mitali" and "Shapla". It is now the automatic Bangla voice when installed.
+  About 20x faster than real time on a Ryzen 5 5500U (RTF 0.05), about 10x faster than the old Hindi-accented
+  Kokoro Bangla voice in the same benchmark run (RTF 0.5); that voice stays available as an option. Download: ~77 MB from Hugging Face at a
+  pinned commit, SHA-256 pinned in code; installed from Voice settings, `progga voice install` or the installers.
+  PROGGA runs the model with its own onnxruntime code; the GPL `piper-tts` package is not used.
+- `progga voice install --only kokoro|bangla`; `progga doctor` reports the Bangla voice.
+
 ### Changed
 - **Replies start ~4x sooner.** First token on a CPU laptop: 2.2–2.7 s on every turn (was 5–19 s and growing).
   The system prompt is now identical between messages so Ollama reuses its prompt cache; clock, saved memories and
@@ -19,6 +28,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), ve
   cut at a comma so the voice starts sooner.
 
 ### Fixed
+- Punctuation-only text (for example a lone "।") is no longer sent to the Bangla voice, which would only make noise.
 - Speech recognition failed with current PyAV (faster-whisper 1.2 passes a removed `metadata_errors` argument).
   PROGGA now decodes recordings itself (WebM/Opus, WAV, …) to 16 kHz mono.
 - Bangla transcripts that Whisper writes in Devanagari script are converted to Bengali script.

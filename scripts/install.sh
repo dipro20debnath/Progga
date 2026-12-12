@@ -77,7 +77,7 @@ if have ollama; then
 fi
 "$PY" -m progga_api "${INIT[@]}"
 if [[ $NOVOICE == 0 ]]; then
-  ask "Download the natural offline voice (Kokoro, ~115 MB, Apache-2.0)?" && "$PY" -m progga_api voice install
+  ask "Download the natural offline voices (Kokoro English ~115 MB, Apache-2.0 + Bangla Piper ~77 MB, MIT; SHA-256 verified)?" && "$PY" -m progga_api voice install
   ask "Download the speech-recognition model (Whisper small, ~465 MB, MIT)?" && "$PY" -m progga_api stt install
 fi
 

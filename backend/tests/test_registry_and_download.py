@@ -6,7 +6,13 @@ import pytest
 
 from progga_api.hardware import GPUInfo, HardwareInfo
 from progga_api.llm import registry
-from progga_api.voice.download import KOKORO_PINNED, DownloadError, PinnedFile, download_kokoro
+from progga_api.voice.download import (
+    KOKORO_PINNED,
+    PIPER_BN_PINNED,
+    DownloadError,
+    PinnedFile,
+    download_kokoro,
+)
 from progga_api.voice.tts import KOKORO_FILES
 
 
@@ -90,7 +96,7 @@ async def test_kokoro_download_rejects_oversized_file(tmp_path: Path) -> None:
 
 
 def test_pinned_sources_are_pinned() -> None:
-    for pf in KOKORO_PINNED:
+    for pf in [*KOKORO_PINNED, *PIPER_BN_PINNED]:
         assert len(pf.sha256) == 64
         assert "/resolve/main/" not in pf.url  # always a fixed commit
         assert pf.url.startswith("https://huggingface.co/")

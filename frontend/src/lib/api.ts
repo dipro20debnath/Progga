@@ -126,6 +126,8 @@ export const api = {
   voiceCatalog: () => request<VoiceCatalog>("/api/voice/catalog"),
   installKokoro: (onEvent: (ev: Progress) => void, signal?: AbortSignal) =>
     streamPost<Progress>("/api/voice/install/kokoro", {}, onEvent, signal),
+  installBangla: (onEvent: (ev: Progress) => void, signal?: AbortSignal) =>
+    streamPost<Progress>("/api/voice/install/bangla", {}, onEvent, signal),
   installStt: () => request<{ ready: boolean }>("/api/voice/install/stt", { method: "POST" }),
   tts: async (text: string, voice: string | null, signal?: AbortSignal): Promise<Blob> => {
     const res = await fetch("/api/voice/tts", {
