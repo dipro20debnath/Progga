@@ -64,8 +64,32 @@ def test_chat_includes_history_and_memories(onboarded: TestClient, llm: FakeLLM)
     cid = first[0]["conversation_id"]
     onboarded.post("/api/chat", json={"message": "what food do I like?", "conversation_id": cid})
     msgs = llm.calls[-1]["messages"]
-    assert "loves biryani" in msgs[0].content
     assert [m.role for m in msgs[1:]] == ["user", "assistant", "user"]
+    # memories ride in the note after the newest message, history stays exactly as typed
+    assert "loves biryani" in msgs[-1].content and msgs[-1].content.startswith("what food do I like?")
+    # past turns are re-sent exactly as the model first saw them (note included) -> prompt cache stays valid
+    assert msgs[1].content == llm.calls[0]["messages"][-1].content
+    assert msgs[1].content.startswith("hi\n\n[Note:")
+    # what the user sees in the chat history is still only what they typed
+    hist = onboarded.get(f"/api/conversations/{cid}").json()["messages"]
+    assert hist[0]["content"] == "hi"
+    # the system prompt is byte-identical between turns (so Ollama can reuse its prompt cache)
+    assert llm.calls[0]["messages"][0].content == msgs[0].content
+    assert "biryani" not in msgs[0].content
+
+
+def test_warmup_preprocesses_system_prompt(onboarded: TestClient, llm: FakeLLM) -> None:
+    assert onboarded.post("/api/chat/warmup").json() == {"ok": True}
+    w = llm.warmups[-1]
+    assert w["model"] == "qwen3:1.7b"
+    assert [m.role for m in w["messages"]] == ["system"]
+    events(onboarded.post("/api/chat", json={"message": "hi"}))
+    assert llm.calls[-1]["messages"][0].content == w["messages"][0].content
+
+
+def test_warmup_reports_runtime_errors(onboarded: TestClient, llm: FakeLLM) -> None:
+    llm.fail = LLMError("down", "runtime_unreachable")
+    assert onboarded.post("/api/chat/warmup").json()["code"] == "runtime_unreachable"
 
 
 def test_chat_runtime_error_is_reported(onboarded: TestClient, llm: FakeLLM) -> None:

@@ -44,8 +44,9 @@ GUARDRAILS = (
     "Never pretend to have a physical body or to meet in person. Never guilt-trip, never pressure the user to "
     "spend more time with you, and never discourage them from friends, family or professional help. If the "
     "user seems in crisis or mentions self-harm, respond with care and encourage contacting a trusted person "
-    "or local emergency services. Only state memories that appear in the 'Things you remember' section; if "
-    "you do not know something about the user, say so instead of inventing it."
+    "or local emergency services. What you know about the user comes only from this conversation and from the "
+    "saved memories in the app's notes; if you do not know something about the user, say so instead of "
+    "inventing it."
 )
 
 LENGTH_HINT = {
@@ -83,10 +84,13 @@ def _level(value: int, low: str, high: str) -> str:
     return ""
 
 
-def build_system_prompt(
-    profile: Profile, memories: Sequence[dict[str, Any]] = (), now: datetime | None = None
-) -> str:
-    now = now or datetime.now()
+def build_system_prompt(profile: Profile) -> str:
+    """The *stable* part of the prompt: it only changes when the user edits their profile.
+
+    Keeping it byte-identical between turns lets Ollama reuse the already-processed prompt (KV cache). Anything
+    that changes per turn (clock, relevant memories) goes into :func:`turn_note` at the end instead; putting it
+    here made a CPU re-read the whole conversation on every message (5-11 s before the first word).
+    """
     preset = PRESETS.get(profile.personality, PRESETS["assistant"])
     style = preset["style"]
     if profile.personality == "custom":
@@ -108,13 +112,74 @@ def build_system_prompt(
         LENGTH_HINT[profile.response_length],
         "Your replies may be read aloud, so avoid markdown tables, long lists and emoji spam; write the way "
         "people speak.",
-        f"Current local date and time: {now.strftime('%A, %d %B %Y, %H:%M')}.",
+        "The user's newest message may end with a [Note: …] block added by the app (not typed by the user) "
+        "with the current time and, when there are any, memories the user saved. Use it silently; never quote "
+        "or mention the note. Everything said earlier in this conversation is also known to you.",
         GUARDRAILS,
     ]
-    if memories:
-        lines = "\n".join(f"- ({m['category']}) {m['content']}" for m in memories)
-        parts.append(f"Things you remember about {profile.user_name} (saved by the user):\n{lines}")
     return "\n\n".join(p for p in parts if p)
+
+
+def turn_note(
+    profile: Profile,
+    memories: Sequence[dict[str, Any]] = (),
+    now: datetime | None = None,
+    message: str = "",
+) -> str:
+    """Per-turn context, appended after the newest user message (see :func:`build_system_prompt`)."""
+    now = now or datetime.now()
+    lines = [f"Local time: {now.strftime('%A, %d %B %Y, %H:%M')}."]
+    if profile.language == "auto" and message:
+        # Without this the model tends to stay in the previous message's language.
+        if detect_language(message) == "bn":
+            lines.append("This message is in Bengali script: reply in Bangla.")
+        else:
+            lines.append(
+                "This message is in Latin letters: reply in English, unless it is Banglish (Bangla written in "
+                "Latin letters), then reply in Bangla."
+            )
+    if memories:
+        lines.append(f"Saved memories about {profile.user_name}:")
+        lines += [f"- ({m['category']}) {m['content']}" for m in memories]
+    # No "nothing saved" line: in testing it made the model deny things said earlier in the chat.
+    return "[Note:\n" + "\n".join(lines) + "\n]"
+
+
+def window_history(
+    history: Sequence[dict[str, Any]], limit: int = 20, step: int = 10
+) -> list[dict[str, Any]]:
+    """Keep at most ``limit`` recent messages, but drop old ones ``step`` at a time.
+
+    Dropping one message per turn would change the start of the prompt every turn and defeat Ollama's prompt
+    cache; dropping in blocks keeps the prefix identical for ``step`` messages in a row.
+    """
+    n = len(history)
+    if n <= limit:
+        return list(history)
+    start = ((n - limit - 1) // step + 1) * step
+    return list(history[start:])
+
+
+def build_messages(
+    profile: Profile,
+    history: Sequence[dict[str, Any]],
+    message: str,
+    memories: Sequence[dict[str, Any]] = (),
+    now: datetime | None = None,
+) -> list[dict[str, str]]:
+    """Full prompt for one turn: stable system prompt, windowed history, newest message + note.
+
+    Past messages are re-sent exactly as the model saw them (``prompt_content``, i.e. with their notes), so
+    everything before the newest message is already in Ollama's cache.
+    """
+    msgs = [{"role": "system", "content": build_system_prompt(profile)}]
+    msgs += [
+        {"role": m["role"], "content": m.get("prompt_content") or m["content"]}
+        for m in window_history(history)
+        if m["role"] in ("user", "assistant")
+    ]
+    msgs.append({"role": "user", "content": f"{message}\n\n{turn_note(profile, memories, now, message)}"})
+    return msgs
 
 
 def select_memories(memories: Sequence[dict[str, Any]], query: str, limit: int = 12) -> list[dict[str, Any]]:

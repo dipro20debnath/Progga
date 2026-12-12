@@ -20,14 +20,23 @@ Integrated GPUs (e.g. AMD Radeon Vega in Ryzen 5000U, Intel Iris Xe) are treated
 ## Measured (real runs only)
 
 **2026-12-12 · Ryzen 5 5500U, 17.8 GB RAM, integrated Radeon (CPU inference), Ollama 0.40.21, `qwen3:4b-instruct`**,
-through PROGGA's `/api/chat` with the girlfriend preset (replies 137–177 characters):
+through PROGGA's `/api/chat`, girlfriend preset, model unloaded before each run. Generation speed: ~10 tokens/s.
 
-| Turn | First token | Full reply |
-|---|---|---|
-| 1st message (model cold-loaded) | 19.2 s | 24.5 s |
-| Follow-up, same chat | 9.6 s | 15.2 s |
-| New chat, Bangla | 2.8 s | 29.1 s |
-| Follow-up, "Are you a real human?" | 6.0 s | 12.5 s |
+| Turn | First token, v0.1.0 | First token, now | What changed |
+|---|---|---|---|
+| Chat opens | — | warm-up 11–12 s in the background | model load + system prompt processed before the user types |
+| 1 | 19.2 s (11.1 s direct) | 2.2 s | |
+| 2 | 9.6 s (5.3 s) | 2.2 s | prompt cache reused |
+| 3 (Bangla) | 2.8 s (6.9 s) | 2.7 s | |
+| 4 | 6.0 s (9.9 s) | 2.4 s | |
+| 5–8 | — | 2.5–2.7 s | stays flat as the chat grows |
 
-Replies stayed in the user's language and, asked directly, the companion said it is an AI. The time to the first
-token is dominated by prompt processing on the CPU; reducing it is the top performance task (see ROADMAP).
+Why it was slow: the system prompt contained the clock (to the minute) and the per-message memories, so it changed
+on every message and Ollama had to re-read the whole conversation at ~50–90 tokens/s on this CPU. Now the system
+prompt never changes between messages, the clock/memories/reply language ride in a note after the newest message,
+past messages are re-sent exactly as the model first saw them, and old history is dropped 10 messages at a time.
+Details: `backend/progga_api/personality.py`.
+
+Quality checks in the same run: it recalled what was said earlier in the chat, used a saved memory, said "I don't
+know" when asked something it was never told, and switched back to English after a Bangla message. Bangla replies
+from the 4B model are understandable but sometimes awkward; `qwen3:8b` is better if the PC can run it.

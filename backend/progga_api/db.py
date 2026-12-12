@@ -48,6 +48,12 @@ MIGRATIONS: list[tuple[int, str]] = [
         );
         """,
     ),
+    (
+        2,
+        # The exact text sent to the model for a message (user text + the app's [Note: …]). Re-sending past
+        # turns byte-identically lets Ollama reuse its prompt cache; NULL means "same as content".
+        "ALTER TABLE messages ADD COLUMN prompt_content TEXT;",
+    ),
 ]
 
 
@@ -138,12 +144,20 @@ class Database:
             cur = conn.execute("DELETE FROM conversations WHERE id = ?", (conv_id,))
             return cur.rowcount > 0
 
-    def add_message(self, conv_id: int, role: str, content: str, model: str | None = None) -> int:
+    def add_message(
+        self,
+        conv_id: int,
+        role: str,
+        content: str,
+        model: str | None = None,
+        prompt_content: str | None = None,
+    ) -> int:
         ts = now_iso()
         with self.connect() as conn:
             cur = conn.execute(
-                "INSERT INTO messages (conversation_id, role, content, model, created_at) VALUES (?, ?, ?, ?, ?)",
-                (conv_id, role, content, model, ts),
+                "INSERT INTO messages (conversation_id, role, content, model, created_at, prompt_content) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (conv_id, role, content, model, ts, prompt_content),
             )
             conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (ts, conv_id))
             return int(cur.lastrowid)

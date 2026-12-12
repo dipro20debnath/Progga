@@ -23,9 +23,13 @@
 ## Latency design (why it feels fast)
 
 1. **Right-sized model.** `registry.recommend()` picks the largest model that runs smoothly on the detected hardware.
-2. **No hidden thinking.** Qwen3's reasoning mode is disabled (`think: false`) for chat.
-3. **Warm model.** `keep_alive: 30m` keeps the model in RAM between messages.
-4. **Short context.** 4k context, last 20 messages, top-12 relevant memories.
+2. **No hidden thinking.** Instruct models only; `think: false` where supported; any `<think>` block is filtered.
+3. **Warm model.** `keep_alive: 30m` keeps the model in RAM; `POST /api/chat/warmup` (called when the chat opens)
+   loads it and pre-processes the system prompt before the user has finished typing.
+4. **Prompt-cache friendly.** On a CPU, re-reading the prompt dominated the wait. So the system prompt never changes
+   between messages; per-turn context (time, up to 6 relevant memories, reply language) is a `[Note: …]` after the
+   newest message; past messages are re-sent byte-identically (`messages.prompt_content`); history keeps 10–20
+   messages, trimmed 10 at a time. Ollama then only processes the newest message.
 5. **Streaming everywhere.** Tokens stream as NDJSON; the UI splits them into sentences (`SentenceSplitter`) and
    synthesises sentence *n+1* while sentence *n* plays (`SpeechQueue`). First audio ≈ first sentence time + TTS time.
 6. **Fast TTS.** Kokoro int8 ONNX (82M params) runs faster than real time on modern laptop CPUs.

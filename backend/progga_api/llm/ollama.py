@@ -127,6 +127,42 @@ class OllamaProvider:
         except httpx.TimeoutException as e:
             raise LLMError("The model took too long to respond.", "timeout") from e
 
+    async def warmup(
+        self,
+        model: str,
+        messages: list[ChatMessage],
+        *,
+        num_ctx: int = 4096,
+        disable_thinking: bool = False,
+    ) -> None:
+        """Load ``model`` and run ``messages`` through it, generating a single token.
+
+        Ollama keeps the processed prompt in its cache, so a following chat request that starts with the same
+        messages only has to process the new part. Options must match chat_stream's (a different num_ctx
+        would reload the model).
+        """
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": [m.to_dict() for m in messages],
+            "stream": False,
+            "keep_alive": "30m",
+            "options": {"num_ctx": num_ctx, "num_predict": 1},
+        }
+        if disable_thinking:
+            payload["think"] = False
+        timeout = httpx.Timeout(connect=5.0, read=180.0, write=10.0, pool=5.0)
+        try:
+            async with self._client(timeout) as c:
+                r = await c.post("/api/chat", json=payload)
+        except httpx.ConnectError as e:
+            raise LLMError(f"Ollama is not running at {self.base_url}.", "runtime_unreachable") from e
+        except httpx.TimeoutException as e:
+            raise LLMError("Warm-up took too long.", "timeout") from e
+        if r.status_code == 404:
+            raise LLMError(f"Model '{model}' is not installed in Ollama.", "model_missing")
+        if r.status_code >= 400:
+            raise LLMError(f"Ollama error {r.status_code}: {r.text[:300]}", "runtime_error")
+
     async def pull(self, model: str) -> AsyncIterator[PullProgress]:
         timeout = httpx.Timeout(connect=5.0, read=600.0, write=10.0, pool=5.0)
         try:

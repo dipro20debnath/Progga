@@ -114,6 +114,8 @@ export const api = {
   deleteMemory: (id: number) => request(`/api/memories/${id}`, { method: "DELETE" }),
   deleteAllMemories: () => request<{ deleted: number }>("/api/memories/delete-all", { method: "POST" }),
   backup: () => request<{ path: string }>("/api/data/backup", { method: "POST" }),
+  /** Preload the model + system prompt so the first reply starts sooner. Best-effort. */
+  warmup: () => request<{ ok: boolean; reason?: string }>("/api/chat/warmup", { method: "POST" }),
 
   models: () => request<ModelsResponse>("/api/models"),
   pullModel: (model: string, onEvent: (ev: Progress) => void, signal?: AbortSignal) =>

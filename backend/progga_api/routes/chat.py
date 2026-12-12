@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 
 from ..llm import registry
 from ..llm.base import ChatMessage, LLMError
-from ..personality import build_system_prompt, select_memories
+from ..personality import build_messages, build_system_prompt, select_memories
 from ..schemas import ChatRequest, RenameIn
 from ..state import AppState, get_state
 
@@ -45,13 +45,14 @@ async def chat(req: ChatRequest, state: AppState = Depends(get_state)) -> Stream
     elif state.db.get_conversation(conv_id) is None:
         raise HTTPException(404, "Conversation not found")
 
-    history = state.db.get_messages(conv_id, limit=HISTORY_LIMIT)
-    memories = select_memories(state.db.list_memories(), req.message)
-    system = build_system_prompt(profile, memories)
-    messages = [ChatMessage("system", system)]
-    messages += [ChatMessage(m["role"], m["content"]) for m in history if m["role"] in ("user", "assistant")]
-    messages.append(ChatMessage("user", req.message))
-    state.db.add_message(conv_id, "user", req.message)
+    # Whole conversation: window_history counts from the start so it can drop old messages in stable blocks.
+    history = state.db.get_messages(conv_id)
+    # The note is re-sent with every later turn (to keep the prompt cache valid), so keep it compact.
+    memories = select_memories(state.db.list_memories(), req.message, limit=6)
+    messages = [
+        ChatMessage(m["role"], m["content"]) for m in build_messages(profile, history, req.message, memories)
+    ]
+    state.db.add_message(conv_id, "user", req.message, prompt_content=messages[-1].content)
 
     spec = registry.find(model)
     disable_thinking = bool(spec and spec.thinking)
@@ -79,6 +80,28 @@ async def chat(req: ChatRequest, state: AppState = Depends(get_state)) -> Stream
                 state.db.add_message(conv_id, "assistant", "".join(parts).strip() + " [stopped]", model)
 
     return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+@router.post("/chat/warmup")
+async def warmup(state: AppState = Depends(get_state)) -> dict[str, Any]:
+    """Load the model and pre-process the (stable) system prompt so the first reply starts sooner.
+
+    Called by the UI when the chat opens. Harmless if repeated: Ollama reuses its cache and returns quickly.
+    """
+    profile = state.profile()
+    if profile is None or not profile.model:
+        return {"ok": False, "reason": "no profile or model"}
+    spec = registry.find(profile.model)
+    try:
+        await state.llm.warmup(
+            profile.model,
+            [ChatMessage("system", build_system_prompt(profile))],
+            num_ctx=spec.default_ctx if spec else 4096,
+            disable_thinking=bool(spec and spec.thinking),
+        )
+    except LLMError as e:
+        return {"ok": False, "reason": str(e), "code": e.code}
+    return {"ok": True}
 
 
 @router.get("/conversations")

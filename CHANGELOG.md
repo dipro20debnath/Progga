@@ -5,6 +5,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), ve
 ## [Unreleased]
 
 ### Changed
+- **Replies start ~4x sooner.** First token on a CPU laptop: 2.2–2.7 s on every turn (was 5–19 s and growing).
+  The system prompt is now identical between messages so Ollama reuses its prompt cache; clock, saved memories and
+  the reply language go in a note after the newest message; past messages are re-sent exactly as first sent
+  (new `prompt_content` column, schema v2); history is trimmed in blocks of 10; the chat page preloads the model
+  and system prompt (`POST /api/chat/warmup`) while the user is still typing.
 - Default CPU model is now `qwen3:4b-instruct` (Qwen3-4B-Instruct-2507). Ollama's plain `qwen3:4b` tag is the
   Thinking-2507 model, which wrote 4,000-6,000 characters of reasoning per reply in a live test and ignored
   `think: false`. Any `<think>` block that still reaches the stream is now filtered out and never shown or spoken.

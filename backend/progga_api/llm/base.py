@@ -64,6 +64,17 @@ class LLMProvider(Protocol):
         """Yield text deltas. Cancellation = stop iterating / cancel the task."""
         ...
 
+    async def warmup(
+        self,
+        model: str,
+        messages: list[ChatMessage],
+        *,
+        num_ctx: int = 4096,
+        disable_thinking: bool = False,
+    ) -> None:
+        """Load the model and pre-process ``messages`` so the next chat that starts with them is fast."""
+        ...
+
     def pull(self, model: str) -> AsyncIterator[PullProgress]: ...
 
     async def delete(self, model: str) -> None: ...

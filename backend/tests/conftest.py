@@ -21,6 +21,7 @@ class FakeLLM:
         self.reply = ["Hello ", "there!"]
         self.fail: LLMError | None = None
         self.calls: list[dict[str, Any]] = []
+        self.warmups: list[dict[str, Any]] = []
         self.up = True
 
     async def health(self) -> dict[str, Any]:
@@ -39,6 +40,13 @@ class FakeLLM:
             raise self.fail
         for part in self.reply:
             yield part
+
+    async def warmup(
+        self, model: str, messages: list[ChatMessage], *, num_ctx: int = 4096, disable_thinking: bool = False
+    ) -> None:
+        self.warmups.append({"model": model, "messages": messages, "num_ctx": num_ctx})
+        if self.fail:
+            raise self.fail
 
     async def pull(self, model: str) -> AsyncIterator[PullProgress]:
         yield PullProgress("pulling", 50, 100)

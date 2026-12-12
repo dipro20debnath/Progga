@@ -49,6 +49,16 @@ export function ChatPage({
     void loadConversations();
   }, [loadConversations]);
 
+  // Warm the model with the current personality as soon as the chat is on screen (and again when the
+  // personality changes), so the user's first message doesn't pay for model loading + prompt processing.
+  const p = profile;
+  useEffect(() => {
+    api.warmup().catch(() => undefined);
+  }, [
+    p.model, p.user_name, p.companion_name, p.personality, p.custom_personality,
+    p.language, p.response_length, p.affection, p.humor, p.formality,
+  ]);
+
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
